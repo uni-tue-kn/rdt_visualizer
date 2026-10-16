@@ -1,0 +1,146 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>RDT Visualizer</title>
+  <meta name="description" content="Interactive animation of reliable data transfer: rdt1.0–3.0, Go-Back-N and Selective Repeat.">
+  <link rel="icon" type="image/png" href="assets/kn-64.png">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Manrope:wght@500;700;800&family=Plus+Jakarta+Sans:wght@500;700;800&display=swap">
+  <link rel="stylesheet" href="css/app.css">
+</head>
+<body>
+  <header class="topbar">
+    <div class="brand">
+      <img src="assets/kn-64.png" alt="" class="logo" width="38" height="45">
+      <div>
+        <p class="kicker" data-i18n="app.affiliation"></p>
+        <h1 data-i18n="app.title">Reliable Data Transfer</h1>
+        <p class="subtitle" data-i18n="app.subtitle"></p>
+      </div>
+    </div>
+    <!-- TCP is disabled for now: link to the congestion control page (cc.html)
+    <nav class="pages" aria-label="Pages">
+      <a href="index.html" class="on" aria-current="page" data-i18n="nav.rdt">Reliable data transfer</a>
+      <a href="cc.html" data-i18n="nav.cc">Congestion control</a>
+    </nav>
+    -->
+    <div class="pickers">
+      <label class="field">
+        <span data-i18n="ui.protocol">Protocol</span>
+        <select id="protocol"></select>
+      </label>
+      <label class="field">
+        <span data-i18n="ui.scenario">Scenario</span>
+        <select id="scenario"></select>
+      </label>
+    </div>
+    <div class="top-actions">
+      <button class="pill" id="btn-lang" title="Language / Sprache">DE</button>
+      <button class="pill icon" id="btn-theme" data-i18n-title="ui.theme" aria-label="Theme"></button>
+      <button class="pill" id="btn-presenter" data-i18n="ui.presenter">Presenter</button>
+      <button class="pill" id="btn-share" data-i18n="ui.share">Copy link</button>
+    </div>
+  </header>
+
+  <main class="layout">
+    <section class="stage card">
+      <div class="toolbar">
+        <div class="transport">
+          <button class="btn ghost" id="btn-reset" data-i18n-title="ui.reset" aria-label="Reset">
+            <svg viewBox="0 0 24 24"><path d="M4 12a8 8 0 1 0 2.4-5.7M4 4v5h5"/></svg></button>
+          <button class="btn ghost" id="btn-back" data-i18n-title="ui.back" aria-label="Back">
+            <svg viewBox="0 0 24 24"><path d="M6 5v14M19 5l-9 7 9 7z"/></svg></button>
+          <button class="btn primary" id="btn-play" aria-label="Play">
+            <svg viewBox="0 0 24 24" class="i-play"><path d="M7 4l13 8-13 8z"/></svg>
+            <svg viewBox="0 0 24 24" class="i-pause"><path d="M7 4h4v16H7zM14 4h4v16h-4z"/></svg>
+            <span id="play-label">Play</span></button>
+          <button class="btn ghost" id="btn-step" data-i18n-title="ui.step" aria-label="Step">
+            <svg viewBox="0 0 24 24"><path d="M18 5v14M5 5l9 7-9 7z"/></svg></button>
+          <button class="btn mint" id="btn-send"><span data-i18n="ui.sendOne">rdt_send()</span></button>
+          <span class="actions" id="actions"></span>
+        </div>
+        <label class="speed">
+          <span data-i18n="ui.speed">Speed</span>
+          <input type="range" id="speed" min="-4" max="2" step="0.1" value="-2">
+          <output id="speed-out">0.25×</output>
+        </label>
+        <div class="clock"><span data-i18n="ui.time">time</span> <output id="clock">0.00 s</output></div>
+        <button class="btn ghost on" id="btn-quick" data-i18n-title="ui.quick" aria-label="Quick settings" aria-pressed="true">⚙</button>
+        <div class="segmented" role="tablist" id="view-switch">
+          <button data-view="seq" data-i18n="ui.view.seq">Sequence diagram</button>
+          <button data-view="win" data-i18n="ui.view.win">Windows</button>
+        </div>
+      </div>
+
+      <div class="quick" id="quick"></div>
+
+      <div id="scenario-banner" class="banner" hidden></div>
+      <div id="status-banner" class="banner status" hidden></div>
+
+      <div class="viewport" id="viewport">
+        <div class="view" id="view-seq">
+          <svg id="seq-svg" class="diagram" role="img" aria-label="Sequence diagram"></svg>
+          <div class="seq-tools">
+            <label class="check"><input type="checkbox" id="opt-follow" checked> <span data-i18n="ui.followNow">Follow</span></label>
+            <label class="check"><input type="checkbox" id="opt-snap"> <span data-i18n="ui.snapshots">Window snapshots</span></label>
+            <label class="zoom"><span data-i18n="ui.zoom">Zoom</span> <input type="range" id="opt-zoom" min="0.03" max="0.25" step="0.005" value="0.09"></label>
+          </div>
+        </div>
+        <div class="view" id="view-win" hidden>
+          <svg id="win-svg" class="diagram" role="img" aria-label="Sender and receiver windows"></svg>
+        </div>
+      </div>
+      <div class="foot">
+        <p class="hint" data-i18n="ui.hint"></p>
+        <div class="legend" id="legend"></div>
+      </div>
+    </section>
+
+    <aside class="side card">
+      <nav class="tabs" role="tablist" id="tabs">
+        <button data-tab="fsm" data-i18n="ui.tab.fsm">FSM</button>
+        <button data-tab="log" data-i18n="ui.tab.log">Log</button>
+        <button data-tab="stats" data-i18n="ui.tab.stats">Performance</button>
+        <button data-tab="settings" data-i18n="ui.tab.settings">Settings</button>
+        <button class="expand" id="btn-wide" data-i18n-title="ui.widen" aria-label="Widen panel">⤢</button>
+      </nav>
+      <div class="tab-body" id="tab-fsm"></div>
+      <div class="tab-body" id="tab-log" hidden><ol class="log" id="log"></ol></div>
+      <div class="tab-body" id="tab-stats" hidden></div>
+      <div class="tab-body" id="tab-settings" hidden></div>
+    </aside>
+  </main>
+
+  <footer class="pagefoot">
+    <p data-i18n="help.keys"></p>
+    <p class="legal">RDT Visualizer v<span id="version"></span> · © 2026 Fabian Ihle ·
+      <span data-i18n="app.affiliation"></span> ·
+      <a href="LICENSE" target="_blank" rel="noreferrer">AGPL-3.0-only</a></p>
+  </footer>
+
+  <div id="toast" class="toast" hidden></div>
+
+  <script src="js/version.js"></script>
+  <script src="js/core/seqspace.js"></script>
+  <script src="js/core/channel.js"></script>
+  <script src="js/core/sim.js"></script>
+  <script src="js/protocols/common.js"></script>
+  <script src="js/protocols/rdt.js"></script>
+  <script src="js/protocols/gbn.js"></script>
+  <script src="js/protocols/sr.js"></script>
+  <!-- TCP is disabled for now: <script src="js/protocols/tcpconn.js"></script> -->
+  <script src="js/scenarios.js"></script>
+  <script src="js/i18n.js"></script>
+  <script src="js/views/svg.js"></script>
+  <script src="js/views/sequence.js"></script>
+  <script src="js/views/windows.js"></script>
+  <script src="js/views/fsm.js"></script>
+  <script src="js/views/panels.js"></script>
+  <script src="js/ui/settings.js"></script>
+  <script src="js/ui/chrome.js"></script>
+  <script src="js/app.js"></script>
+</body>
+</html>

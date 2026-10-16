@@ -1,0 +1,117 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>TCP Congestion Control</title>
+  <meta name="description" content="Interactive TCP congestion control: slow start, congestion avoidance, fast recovery; Tahoe, Reno, CUBIC and BBR on a shared bottleneck.">
+  <link rel="icon" type="image/png" href="assets/kn-64.png">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Manrope:wght@500;700;800&family=Plus+Jakarta+Sans:wght@500;700;800&display=swap">
+  <link rel="stylesheet" href="css/app.css">
+</head>
+<body>
+  <header class="topbar">
+    <div class="brand">
+      <img src="assets/kn-64.png" alt="" class="logo" width="38" height="45">
+      <div>
+        <p class="kicker" data-i18n="app.affiliation"></p>
+        <h1 data-i18n="cc.title">TCP Congestion Control</h1>
+        <p class="subtitle" data-i18n="cc.subtitle"></p>
+      </div>
+    </div>
+    <nav class="pages" aria-label="Pages">
+      <a href="index.html" data-i18n="nav.rdt">Reliable data transfer</a>
+      <a href="cc.html" class="on" aria-current="page" data-i18n="nav.cc">Congestion control</a>
+    </nav>
+    <div class="pickers">
+      <label class="field">
+        <span data-i18n="ui.scenario">Scenario</span>
+        <select id="scenario"></select>
+      </label>
+    </div>
+    <div class="top-actions">
+      <button class="pill" id="btn-lang" title="Language / Sprache">DE</button>
+      <button class="pill icon" id="btn-theme" data-i18n-title="ui.theme" aria-label="Theme"></button>
+      <button class="pill" id="btn-presenter" data-i18n="ui.presenter">Presenter</button>
+      <button class="pill" id="btn-share" data-i18n="ui.share">Copy link</button>
+    </div>
+  </header>
+
+  <main class="layout">
+    <section class="stage card">
+      <div class="toolbar">
+        <div class="transport">
+          <button class="btn ghost" id="btn-reset" data-i18n-title="ui.reset" aria-label="Reset">
+            <svg viewBox="0 0 24 24"><path d="M4 12a8 8 0 1 0 2.4-5.7M4 4v5h5"/></svg></button>
+          <button class="btn ghost" id="btn-back" data-i18n-title="ui.back" aria-label="Back">
+            <svg viewBox="0 0 24 24"><path d="M6 5v14M19 5l-9 7 9 7z"/></svg></button>
+          <button class="btn primary" id="btn-play" aria-label="Play">
+            <svg viewBox="0 0 24 24" class="i-play"><path d="M7 4l13 8-13 8z"/></svg>
+            <svg viewBox="0 0 24 24" class="i-pause"><path d="M7 4h4v16H7zM14 4h4v16h-4z"/></svg>
+            <span id="play-label">Play</span></button>
+          <button class="btn ghost" id="btn-step" data-i18n-title="ui.step" aria-label="Step">
+            <svg viewBox="0 0 24 24"><path d="M18 5v14M5 5l9 7-9 7z"/></svg></button>
+        </div>
+        <div class="inject">
+          <span class="inject-label" data-i18n="cc.inject">Congestion signal</span>
+          <button class="btn act c" id="btn-dup"><small data-i18n="cc.moderate">moderate</small><span data-i18n="cc.dup3">3 dup ACKs</span></button>
+          <button class="btn act c" id="btn-timeout"><small data-i18n="cc.strong">strong</small><span data-i18n="cc.timeout">timeout</span></button>
+          <span class="flowpick" id="flowpick"></span>
+        </div>
+        <label class="speed">
+          <span data-i18n="ui.speed">Speed</span>
+          <input type="range" id="speed" min="-2" max="4.4" step="0.1" value="1">
+          <output id="speed-out">2</output>
+        </label>
+        <div class="clock"><span data-i18n="cc.round">round</span> <output id="clock">0</output></div>
+        <button class="btn ghost on" id="btn-quick" data-i18n-title="ui.quick" aria-label="Quick settings" aria-pressed="true">⚙</button>
+      </div>
+
+      <div class="quick" id="quick"></div>
+      <div id="scenario-banner" class="banner" hidden></div>
+
+      <div class="chart-legend cc-legend" id="legend"></div>
+      <div class="rtt-wrap">
+        <svg id="cc-svg" class="diagram cc-chart" role="img" aria-label="cwnd over transmission rounds"></svg>
+        <div class="rtt-tip" id="tip" hidden></div>
+      </div>
+      <div class="foot">
+        <p class="hint" data-i18n="cc.hint"></p>
+      </div>
+    </section>
+
+    <aside class="side card">
+      <nav class="tabs" role="tablist" id="tabs">
+        <button data-tab="fsm" data-i18n="ui.tab.fsm">FSM</button>
+        <button data-tab="log" data-i18n="ui.tab.log">Log</button>
+        <button data-tab="stats" data-i18n="ui.tab.stats">Performance</button>
+        <button class="expand" id="btn-wide" data-i18n-title="ui.widen" aria-label="Widen panel">⤢</button>
+      </nav>
+      <div class="tab-body" id="tab-fsm"></div>
+      <div class="tab-body" id="tab-log" hidden><ol class="log" id="log"></ol></div>
+      <div class="tab-body" id="tab-stats" hidden></div>
+    </aside>
+  </main>
+
+  <footer class="pagefoot">
+    <p data-i18n="cc.keys"></p>
+    <p class="legal">RDT Visualizer v<span id="version"></span> · © 2026 Fabian Ihle ·
+      <span data-i18n="app.affiliation"></span> ·
+      <a href="LICENSE" target="_blank" rel="noreferrer">AGPL-3.0-only</a></p>
+  </footer>
+
+  <div id="toast" class="toast" hidden></div>
+
+  <script src="js/version.js"></script>
+  <script src="js/i18n.js"></script>
+  <script src="js/views/svg.js"></script>
+  <script src="js/views/fsm.js"></script>
+  <script src="js/cc/model.js"></script>
+  <script src="js/cc/defs.js"></script>
+  <script src="js/cc/charts.js"></script>
+  <script src="js/ui/chrome.js"></script>
+  <script src="js/cc/app.js"></script>
+</body>
+</html>
