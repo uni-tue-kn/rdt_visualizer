@@ -143,9 +143,9 @@
           { id: 'refuse', ev: 'rdt_send(data)\nelse (window full)', act: 'refuse_data(data)' },
           { id: 'timeout', ev: 'timeout',
             act: 'start_timer\nfor i = send_base … nextseqnum-1:\n    udt_send(sndpkt[i])' },
-          { id: 'ack', ev: 'rdt_rcv(rcvpkt) && !corrupt(rcvpkt)',
+          { id: 'ack', ev: 'rdt_rcv(rcvpkt) && !corrupt(rcvpkt)\nif (send_base < getacknum(rcvpkt)+1)',
             act: 'send_base = getacknum(rcvpkt)+1\nif (send_base == nextseqnum) stop_timer\nelse start_timer' },
-          { id: 'dup', ev: 'duplicate ACK (getacknum < send_base)', act: 'Λ   // no retransmission on duplicate ACKs', note: true },
+          { id: 'dup', ev: 'rdt_rcv(rcvpkt) && !corrupt(rcvpkt)\nelse (duplicate ACK)', act: 'Λ   // no retransmission on duplicate ACKs', note: true },
           { id: 'corrupt', ev: 'rdt_rcv(rcvpkt) && corrupt(rcvpkt)', act: 'Λ' }
         ]
       },

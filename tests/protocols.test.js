@@ -85,6 +85,32 @@ test('GBN in action (slide 43)', () => {
   assert.strictEqual(sim.stats.failures, 0);
 });
 
+test('GBN: the single timer restarts on every new ACK (slide 41), not when pkt2 is sent', () => {
+  // The figure on slide 43 draws the pkt2 timeout from "send pkt2". Per the FSM, the timer is
+  // restarted on "rcv ACK1" (send_base=2 != nextseqnum), so the timeout fires `timeout` ms later.
+  const sim = run('gbn-action');
+  const at = (txt) => sim.log.find((e) => e.side + ': ' + RDT.i18n.parts(e.parts) === txt).t;
+  const sendPkt2 = at('S: send pkt2');
+  const rcvAck1 = at('S: rcv ACK1, send_base=2');
+  const fired = sim.timerSpans.find((sp) => sp.fired);
+  assert.strictEqual(fired.t0, rcvAck1);
+  assert.strictEqual(fired.tStop, rcvAck1 + sim.cfg.timeout);
+  assert.ok(fired.tStop > sendPkt2 + sim.cfg.timeout);
+  assert.strictEqual(at('S: pkt2 timeout, resend pkt2, pkt3, pkt4, pkt5'), rcvAck1 + sim.cfg.timeout);
+});
+
+test('GBN: duplicate ACKs do not trigger a retransmission (slide 41)', () => {
+  // N=3, pkt1+pkt2 lost: ACK0 slides the window, new pkt3 is discarded and re-ACKed with ACK0.
+  // The duplicate ACK0 is ignored; pkt1 is only resent on timeout.
+  const sim = run({ protocol: 'gbn', N: 3, timeout: 3000,
+    rules: [1, 2].map((s) => ({ dir: 'data', seq: s, nth: 1, fate: 'lose' })) }, { until: 5200 });
+  assertSubsequence(assert, lines(sim), [
+    'S: rcv ACK0, send_base=1', 'S: send pkt3, window full',
+    'R: rcv pkt3, discard, send ACK0', 'S: rcv ACK0, duplicate ACK, no reaction',
+    'S: pkt1 timeout, resend pkt1, pkt2, pkt3'
+  ]);
+});
+
 test('Selective Repeat in action (slide 48)', () => {
   const sim = run('sr-action');
   assertSubsequence(assert, lines(sim), [
