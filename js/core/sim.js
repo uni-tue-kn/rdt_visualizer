@@ -332,7 +332,7 @@
   P.transmit = function (from, p) {
     var pkt = Object.assign({ id: this.packets.length, from: from, arrived: false, retx: false }, p);
     var f = RDT.Channel.decideFate(this, pkt);
-    var tm = RDT.Channel.timing(this, from, pkt, f.extra);
+    var tm = RDT.Channel.timing(this, from, pkt, f.extra, f.overtake);
     pkt.tStart = tm.tStart;
     pkt.tEnd = tm.tEnd;
     pkt.tArrive = tm.tArrive;

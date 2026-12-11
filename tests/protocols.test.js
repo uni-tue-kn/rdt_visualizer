@@ -69,6 +69,29 @@ test('rdt3.0 (a)-(d) as on slides 34/35', () => {
   assert.strictEqual(d.stats.failures, 0);
 });
 
+test('rdt3.0 with reordering: the alternating bit is not enough', () => {
+  const d = run('rdt30-reorder-pkt');
+  assertSubsequence(assert, lines(d), [
+    'S: pkt0 timeout, resend pkt0', 'R: rcv pkt0, deliver, send ACK0', 'R: rcv pkt1, deliver, send ACK1',
+    'R: rcv pkt0, deliver, send ACK0', 'R: ERROR: data d0 delivered twice!'
+  ]);
+  const a = run('rdt30-reorder-ack');
+  assertSubsequence(assert, lines(a), [
+    'S: pkt0 timeout, resend pkt0', 'S: send pkt0', 'C: pkt0 lost', 'S: rcv ACK0', 'S: send pkt1',
+    'R: rcv pkt1, detect duplicate, send ACK1', 'R: ERROR: d4 delivered, but d2 is missing!'
+  ]);
+});
+
+test('channel stays FIFO unless a delay rule allows overtaking', () => {
+  const sim = run('rdt30-d');
+  const acks = sim.packets.filter((p) => p.kind !== 'data').map((p) => p.tArrive);
+  const sorted = (xs) => JSON.stringify([...xs].sort((x, y) => x - y));
+  assert.strictEqual(JSON.stringify([...acks]), sorted(acks));
+  const r = run('rdt30-reorder-pkt');
+  const data = r.packets.filter((p) => p.kind === 'data').map((p) => p.tArrive);
+  assert.notStrictEqual(JSON.stringify([...data]), sorted(data));
+});
+
 test('GBN in action (slide 43)', () => {
   const sim = run('gbn-action');
   assertSubsequence(assert, lines(sim), [

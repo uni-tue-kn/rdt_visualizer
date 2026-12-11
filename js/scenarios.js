@@ -66,6 +66,19 @@
         de: 'ACK1 wird über den Timeout hinaus verzögert. Der Sender wiederholt pkt1; das späte ACK1 wird akzeptiert, das doppelte ACK1 später ignoriert.' },
       { limit: 3, timeout: 2800, rules: [{ dir: 'ack', nth: 2, fate: 'delay', extra: 1200 }] }),
 
+    sc('rdt30-reorder-pkt', 'rdt30', 35,
+      { en: 'rdt3.0 (e): reordering – old pkt0 accepted as new', de: 'rdt3.0 (e): Vertauschung – altes pkt0 als neu angenommen' },
+      { en: 'The channel may now reorder: the first pkt0 is delayed and overtaken by its retransmission and pkt1. When it finally arrives the receiver expects seq 0 again and accepts the old copy as new data. One bit of sequence number is not enough.',
+        de: 'Der Kanal darf jetzt vertauschen: Das erste pkt0 wird verzögert und von seiner Wiederholung und pkt1 überholt. Als es ankommt, erwartet der Empfänger wieder Seq 0 und nimmt die alte Kopie als neue Daten an. Ein Bit Sequenznummer reicht nicht.' },
+      { limit: 5, timeout: 2800, rules: [{ dir: 'data', nth: 1, fate: 'delay', extra: 6000, overtake: true }] }),
+
+    sc('rdt30-reorder-ack', 'rdt30', 35,
+      { en: 'rdt3.0 (f): reordering – old ACK0 confirms a lost pkt0', de: 'rdt3.0 (f): Vertauschung – altes ACK0 bestätigt verlorenes pkt0' },
+      { en: 'The first ACK0 is delayed and overtaken. The next pkt0 is lost, but the late old ACK0 arrives just then: the sender takes it as confirmation and the data unit is never resent.',
+        de: 'Das erste ACK0 wird verzögert und überholt. Das nächste pkt0 geht verloren, doch genau dann kommt das alte ACK0 an: Der Sender hält es für die Bestätigung, die Daten werden nie wiederholt.' },
+      { limit: 5, timeout: 2800, rules: [{ dir: 'ack', nth: 1, fate: 'delay', extra: 6000, overtake: true },
+        { dir: 'data', nth: 4, fate: 'lose' }] }),
+
     sc('util-saw', 'rdt30', 36,
       { en: 'Performance: stop-and-wait', de: 'Leistung: Stop-and-Wait' },
       { en: 'Only one packet per RTT + L/R. Compare the measured utilization with the pipelined scenario.',

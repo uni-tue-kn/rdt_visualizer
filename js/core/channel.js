@@ -12,7 +12,10 @@
 
   /**
    * Rule format: { dir: 'data'|'ack', seq?: number, nth?: number, all?: bool,
-   *                fate: 'lose'|'corrupt', frac?: number }
+   *                fate: 'lose'|'corrupt'|'delay', frac?: number,
+   *                extra?: number, overtake?: bool }
+   * 'delay' adds `extra` ms. With overtake: true later packets may pass the delayed
+   * one (reordering); otherwise the channel stays FIFO.
    * seq matches the packet's display number (true seq / byte seq / ack number),
    * nth selects the n-th packet matching dir (+ seq), counted from 1.
    */
@@ -34,7 +37,7 @@
   function decideFate(sim, pkt) {
     var rule = matchRule(sim, pkt);
     if (rule) {
-      if (rule.fate === 'delay') return { fate: 'ok', frac: 0, extra: rule.extra || 0 };
+      if (rule.fate === 'delay') return { fate: 'ok', frac: 0, extra: rule.extra || 0, overtake: !!rule.overtake };
       return { fate: rule.fate === 'lose' ? 'lost' : 'corrupt', frac: rule.frac !== undefined ? rule.frac : 0.5 };
     }
     var cfg = sim.cfg;
@@ -51,7 +54,7 @@
   }
 
   /** Computes timing for a packet sent by `from` ('S' or 'R') at sim.now. */
-  function timing(sim, from, pkt, extra) {
+  function timing(sim, from, pkt, extra, overtake) {
     var cfg = sim.cfg;
     var dtrans = pkt.kind === 'data' ? cfg.dtrans : cfg.dtransAck;
     var tStart = Math.max(sim.now, sim.linkFree[from]);
@@ -59,9 +62,12 @@
     sim.linkFree[from] = tEnd;
     var jitter = cfg.jitter > 0 ? sim.rng() * cfg.jitter : 0;
     var tArrive = tEnd + cfg.delay + jitter + (extra || 0);
-    // FIFO: a packet never overtakes an earlier one in the same direction.
-    tArrive = Math.max(tArrive, sim.lastArrive[from] + 1);
-    sim.lastArrive[from] = tArrive;
+    // FIFO: a packet never overtakes an earlier one in the same direction,
+    // unless a scripted rule lets later packets overtake this one.
+    if (!overtake) {
+      tArrive = Math.max(tArrive, sim.lastArrive[from] + 1);
+      sim.lastArrive[from] = tArrive;
+    }
     return { tStart: tStart, tEnd: tEnd, tArrive: tArrive };
   }
 
